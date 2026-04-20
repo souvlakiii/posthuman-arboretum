@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#008080;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:Tahoma,Arial,sans-serif;padding:12px}
+.win{width:660px;background:#c0c0c0;border:2px solid;border-color:#dfdfdf #404040 #404040 #dfdfdf;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080}
+.tb{height:22px;background:linear-gradient(90deg,#000080,#1064c0);display:flex;align-items:center;justify-content:space-between;padding:0 4px;user-select:none}
+.tbl{display:flex;align-items:center;gap:5px;color:#fff;font-size:11px;font-weight:bold}
+.tbi{font-size:13px}
+.tbr{display:flex;gap:2px}
+.btn{width:16px;height:14px;background:#c0c0c0;border:1px solid;border-color:#fff #404040 #404040 #fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:bold;cursor:default;line-height:1;color:#000}
+.btn:active{border-color:#404040 #fff #fff #404040}
+.mb{display:flex;padding:1px 3px;font-size:11px;border-bottom:1px solid #808080;background:#c0c0c0}
+.mi{padding:2px 10px;cursor:default;user-select:none}
+.mi:hover{background:#000080;color:#fff}
+.cw{margin:6px;border:2px solid;border-color:#808080 #dfdfdf #dfdfdf #808080}
+canvas{display:block;cursor:crosshair;background:#f4f0e2}
+.sb{display:flex;margin:0 6px 5px;gap:2px;font-size:10px}
+.sp{border:1px solid;border-color:#808080 #dfdfdf #dfdfdf #808080;padding:1px 5px;white-space:nowrap;overflow:hidden}
+</style>
+</head><body>
+<div class="win">
+  <div class="tb">
+    <div class="tbl"><span class="tbi">🌿</span><span>Posthuman Flora — Keyword Arboretum v1.0</span></div>
+    <div class="tbr"><div class="btn">_</div><div class="btn" style="font-size:8px">□</div><div class="btn">✕</div></div>
+  </div>
+  <div class="mb">
+    <span class="mi">File</span><span class="mi">View</span><span class="mi">Ecology</span><span class="mi">Ontology</span><span class="mi">Help</span>
+  </div>
+  <div class="cw"><canvas id="c" width="644" height="390"></canvas></div>
+  <div class="sb">
+    <div class="sp" style="flex:1" id="st">Click anywhere to shake the tree and release a keyword</div>
+    <div class="sp" style="flex:0 0 120px" id="ct">Words fallen: 0</div>
+    <div class="sp" style="flex:0 0 80px">Ready</div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const stEl = document.getElementById('st');
+const ctEl = document.getElementById('ct');
+
+const KW = [
+  'multispecies','entanglement','Anthropocene','sympoiesis','assemblage',
+  'becoming','nonhuman','rhizome','intra-action','diffraction','meshwork',
+  'symbiosis','kinship','Chthulucene','ontogenesis','affect','biopolitics',
+  'umwelt','autopoiesis','more-than-human','worlding','mattering','coevolution',
+  'holobiont','heterotopia','vitalism','cyborg','terraforming','ecotone',
+  'solastalgia','oikos','geopoetics','cosmopolitics','onto-epistemology',
+  'phytocene','rewilding','animism','trans-corporeality','geontology',
+  'zoopoetics','kinship-making','deep ecology','biospheric','symbiogenesis'
+];
+
+const CHARS = '♩♪♫♬αβγδεζηθικλμνξπρστφχψω∑∏√∞∂∇≈≠±×∈⊂∪∩§¶†※★◆●○□△▽ΩΛΨΞΦABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+const TX = W/2 + 8;
+const FLOOR = H - 24;
+const TRUNK_BOT = FLOOR;
+const TRUNK_TOP = FLOOR - 118;
+const TRUNK_HW = 11;
+
+// Canopy clusters
+const clusters = [
+  {x: TX,     y: 55,  rx: 52, ry: 50, n: 60},
+  {x: TX-42,  y: 108, rx: 56, ry: 42, n: 52},
+  {x: TX+42,  y: 108, rx: 56, ry: 42, n: 52},
+  {x: TX-15,  y: 162, rx: 68, ry: 34, n: 55},
+  {x: TX+18,  y: 190, rx: 54, ry: 26, n: 38},
+  {x: TX-50,  y: 152, rx: 28, ry: 24, n: 20},
+  {x: TX+55,  y: 148, rx: 28, ry: 22, n: 18},
+];
+
+const nodes = [];
+
+// Trunk
+for (let y = TRUNK_TOP; y <= TRUNK_BOT; y += 12) {
+  for (let dx = -TRUNK_HW; dx <= TRUNK_HW; dx += 12) {
+    if (Math.random() < 0.78) {
+      nodes.push({x: TX+dx+(Math.random()-.5)*3, y: y+(Math.random()-.5)*3, trunk: true});
+    }
+  }
+}
+
+// Canopy
+clusters.forEach(cl => {
+  for (let i = 0; i < cl.n; i++) {
+    const a = Math.random()*Math.PI*2;
+    const r = Math.sqrt(Math.random());
+    const nx = cl.x + Math.cos(a)*cl.rx*r;
+    const ny = cl.y + Math.sin(a)*cl.ry*r;
+    if (ny > 18 && ny < TRUNK_TOP+28) nodes.push({x:nx, y:ny, trunk:false});
+  }
+});
+
+// Assign chars & colors
+nodes.forEach(n => {
+  n.ch = CHARS[Math.floor(Math.random()*CHARS.length)];
+  n.sz = 10 + Math.floor(Math.random()*4);
+  if (n.trunk) {
+    n.col = `hsl(25,46%,${22+Math.random()*14}%)`;
+    n.sz = 11;
+  } else {
+    n.col = `hsl(${88+Math.random()*52},${34+Math.random()*28}%,${22+Math.random()*22}%)`;
+  }
+});
+
+const canopyNodes = nodes.filter(n => !n.trunk);
+
+// Physics
+const GRAV = 530, RES = 0.38, FRIC = 0.58, DRAG = 0.9978, REST_V = 6;
+const words = [];
+
+function hw(p) {
+  g.font = `bold ${p.sz}px 'Courier New',monospace`;
+  return g.measureText(p.word).width/2;
+}
+
+function spawn() {
+  if (words.length >= 60) {
+    const ri = words.findIndex(w=>w.resting);
+    words.splice(ri !== -1 ? ri : 0, 1);
+  }
+  const word = KW[Math.floor(Math.random()*KW.length)];
+  const nd = canopyNodes[Math.floor(Math.random()*canopyNodes.length)];
+  const sx = nd ? nd.x + (Math.random()-.5)*12 : TX+(Math.random()-.5)*80;
+  const sy = nd ? nd.y : 80;
+  words.push({
+    word, x:sx, y:sy,
+    vx:(Math.random()-.5)*95,
+    vy:(Math.random()-.2)*55,
+    ang:(Math.random()-.5)*0.45,
+    av:(Math.random()-.5)*1.8,
+    sz: 11+Math.floor(Math.random()*5),
+    col:`hsl(${Math.floor(Math.random()*360)},55%,28%)`,
+    resting:false
+  });
+  stEl.textContent = `Released: "${word}"`;
+  ctEl.textContent = `Words fallen: ${words.length}`;
+  shakeTree();
+}
+
+// Tree shake animation
+let shakeAmt = 0, shakeT = 0;
+function shakeTree() { shakeAmt = 3.5; shakeT = 0; }
+
+cv.addEventListener('click', spawn);
+
+function update(dt) {
+  // Shake decay
+  shakeT += dt;
+  shakeAmt *= Math.pow(0.88, dt*60);
+  if (shakeAmt < 0.05) shakeAmt = 0;
+
+  for (const p of words) {
+    if (p.resting) continue;
+    p.vx *= Math.pow(DRAG, dt*60);
+    p.vy *= Math.pow(DRAG, dt*60);
+    p.vy += GRAV*dt;
+    p.x += p.vx*dt;
+    p.y += p.vy*dt;
+    p.ang += p.av*dt;
+    p.av *= Math.pow(0.97, dt*60);
+    const h = hw(p), fh = p.sz*0.55;
+    const fy = FLOOR - fh;
+    if (p.y >= fy) {
+      p.y = fy;
+      if (Math.abs(p.vy) < REST_V) {
+        p.vy = 0; p.vx *= FRIC; p.av *= 0.28;
+        if (Math.abs(p.vx) < 1.2 && Math.abs(p.av) < 0.04) {
+          p.resting = true; p.vx = p.vy = p.av = 0;
+          p.ang *= 0.08;
+        }
+      } else {
+        p.vy = -Math.abs(p.vy)*RES; p.vx *= FRIC; p.av *= 0.48;
+      }
+    }
+    if (p.x - h < 1) { p.x = h+1; p.vx = Math.abs(p.vx)*RES; p.av *= 0.5; }
+    if (p.x + h > W-1) { p.x = W-1-h; p.vx = -Math.abs(p.vx)*RES; p.av *= 0.5; }
+    if (p.y < fh) { p.y = fh; p.vy = Math.abs(p.vy)*0.25; }
+  }
+}
+
+function draw() {
+  // Background - aged paper
+  g.fillStyle = '#f2eedd';
+  g.fillRect(0,0,W,H);
+
+  // Paper lines
+  g.strokeStyle = 'rgba(178,165,130,0.15)';
+  g.lineWidth = 0.5;
+  for (let y = 20; y < H; y += 20) {
+    g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke();
+  }
+
+  // Ground soil
+  g.fillStyle = '#c6b47a';
+  g.fillRect(0, FLOOR, W, H-FLOOR);
+  g.strokeStyle = '#8a6e3a';
+  g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(0,FLOOR); g.lineTo(W,FLOOR); g.stroke();
+
+  // Ground shadow under tree
+  const eld = g.createRadialGradient(TX, FLOOR+2, 5, TX, FLOOR+2, 85);
+  eld.addColorStop(0,'rgba(80,60,20,0.22)');
+  eld.addColorStop(1,'rgba(80,60,20,0)');
+  g.fillStyle = eld;
+  g.beginPath(); g.ellipse(TX, FLOOR+3, 82, 9, 0, 0, Math.PI*2); g.fill();
+
+  // Draw tree with shake offset
+  const sx = shakeAmt > 0 ? Math.sin(shakeT*28)*shakeAmt : 0;
+  for (const n of nodes) {
+    // trunk doesn't shake, canopy does slightly
+    const ox = n.trunk ? sx*0.15 : sx*(1 - (n.y - 30)/(TRUNK_TOP - 30))*0.85;
+    g.font = `${n.sz}px monospace`;
+    g.fillStyle = n.col;
+    g.fillText(n.ch, n.x+ox, n.y);
+  }
+
+  // Draw words
+  for (const p of words) {
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(p.ang);
+    g.font = `bold ${p.sz}px 'Courier New',monospace`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = p.col;
+    g.fillText(p.word, 0, 0);
+    g.restore();
+  }
+
+  // Hint text if no words yet
+  if (words.length === 0) {
+    g.font = '11px Tahoma,Arial,sans-serif';
+    g.fillStyle = 'rgba(120,100,70,0.5)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('click anywhere to begin', W/2, FLOOR - 14);
+  }
+}
+
+let lt = null;
+function loop(ts) {
+  if (!lt) lt = ts;
+  const dt = Math.min((ts-lt)/1000, 0.05);
+  lt = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body></html>
